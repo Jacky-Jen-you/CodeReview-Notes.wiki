@@ -1,5 +1,3 @@
-# Code Review Notes
-
 ### Overview
 This Wiki serves as a personal documentation of code review notes, insights, and best practices encountered in daily work. It is designed to capture key observations, recurring patterns, and improvement suggestions during the software development process.
 
