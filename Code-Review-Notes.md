@@ -31,6 +31,4 @@ The goal of this Wiki is to enhance the quality of code reviews and provide a re
 ---
 
 ### Quick Links
-- [Code Review Best Practices](https://github.com/Jacky-Jen-you/CodeReview-Notes/wiki/%E6%A1%88%E4%BE%8B-001-:-%5BWPF%5D-ViewModel-%E4%B8%AD%E9%9D%9E%E5%90%8C%E6%AD%A5%E6%9B%B4%E6%96%B0-UI-%E5%85%83%E4%BB%B6)
-- [Common Issues](Common-Issues)
-- [Review Tools and Workflow](Tools-and-Workflow)
+- [案例 001 : [WPF] ViewModel 中非同步更新 UI 元件](https://github.com/Jacky-Jen-you/CodeReview-Notes/wiki/%E6%A1%88%E4%BE%8B-001-:-%5BWPF%5D-ViewModel-%E4%B8%AD%E9%9D%9E%E5%90%8C%E6%AD%A5%E6%9B%B4%E6%96%B0-UI-%E5%85%83%E4%BB%B6)
