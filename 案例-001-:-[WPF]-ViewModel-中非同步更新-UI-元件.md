@@ -183,13 +183,13 @@ public class LogViewModel : ViewModelBase, IDisposable
 ```csharp
 public class LogViewModel : ViewModelBase, IDisposable
 {
-    private const int MAX_LOG_COUNT = 500;
+	private const int MAX_LOG_COUNT = 500;
 
 	private System.Timers.Timer _timer;
 	private List<string> _logBuffer = new List<string>();
 	public ObservableCollection<string> Logs {get; set;}
-    
-    private object _lock = new object();
+	
+	private object _lock = new object();
 
 	public LogViewModel()
 	{
@@ -210,13 +210,13 @@ public class LogViewModel : ViewModelBase, IDisposable
 	{
 		if ( _logBuffer.Count > 0 )
 		{
-            string[] tempLogs;
+			string[] tempLogs;
 
-            lock ( _lock )
-            {
-                tempLogs = _logBuffer.ToArray();
-                _logBuffer.Clear();
-            }
+			lock ( _lock )
+			{
+				tempLogs = _logBuffer.ToArray();
+				_logBuffer.Clear();
+			}
 
 			Application.Current?.Dispatcher.BeginInvoke( ( lastLogs ) =>
 			{
@@ -237,10 +237,10 @@ public class LogViewModel : ViewModelBase, IDisposable
 		{
 			string timestampedMessage = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} - {message}";
 
-            lock ( _lock )
-            {
-                _logBuffer.Add( timestampedMessage );
-            }
+			lock ( _lock )
+			{
+				_logBuffer.Add( timestampedMessage );
+			}
 		}
 	}
 
