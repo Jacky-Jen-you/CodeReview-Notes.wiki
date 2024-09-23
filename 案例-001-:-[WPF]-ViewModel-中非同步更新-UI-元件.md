@@ -227,7 +227,7 @@ public class LogViewModel : ViewModelBase, IDisposable
 
 					this.Logs.Add( message );
 				}
-			}), tempLogs);
+			}), new object[ 1 ] { tempLogs } );
 		}
 	}
 
