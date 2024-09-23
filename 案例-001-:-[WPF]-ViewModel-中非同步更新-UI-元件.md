@@ -178,7 +178,7 @@ public class LogViewModel : ViewModelBase, IDisposable
 
 ---
 
-### 以下是經修改後的 `LogViewModel` V2 版本的範例程式碼
+### 以下是經修改後的 `LogViewModel` V3 版本的範例程式碼
 
 ```csharp
 public class LogViewModel : ViewModelBase, IDisposable
@@ -263,3 +263,17 @@ public class LogViewModel : ViewModelBase, IDisposable
 
 3. **移除 IsDirty 變數**  
    由於 V2 已經使用 `_logBuffer.Count` 來判斷是否需要更新日誌，因此 V3 進一步移除了 `IsDirty` 變數。當 `_logBuffer` 有內容時，則執行 UI 更新，這樣簡化了邏輯，避免不必要的狀態變數。
+
+---
+
+### 總結
+在多執行緒環境下更新 WPF UI 時，特別是需要即時顯示日誌或狀態資訊，必須處理好執行緒安全與 UI 更新機制。通過 `Dispatcher` 確保跨執行緒的日誌更新能夠安全地反映到 UI 元件中，避免非主執行緒直接操作 UI 而導致例外錯誤。
+
+`LogViewModel` 從 V1 版本到 V3 版本的演進，逐步解決了多執行緒下的非同步 UI 更新問題，並優化了內存使用與執行緒安全：
+
+1. **非同步 UI 更新問題**：透過 `Dispatcher.BeginInvoke` 在主執行緒進行 UI 更新，避免跨執行緒的操作引發錯誤。
+2. **`Logs` 集合長度限制**：在 V2 和 V3 版本中，加入了 `MAX_LOG_COUNT` 限制，防止日誌數量無限增長導致內存問題。
+3. **執行緒安全的處理**：V3 版本通過 `lock` 機制，確保多執行緒環境下對 `_logBuffer` 的操作不會發生衝突，提升了系統穩定性。
+4. **移除不必要的狀態變數**：V3 移除了 `IsDirty` 變數，改為使用 `_logBuffer.Count` 判斷是否需要進行更新，簡化了程式邏輯。
+
+此架構的應用，對於多執行緒更新 UI 的場景，如伺服器監控、背景處理狀態追蹤等，能夠有效提高穩定性與效能，並避免常見的執行緒安全問題。
