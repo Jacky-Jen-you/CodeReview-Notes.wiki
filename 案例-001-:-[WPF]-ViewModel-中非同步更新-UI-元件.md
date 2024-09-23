@@ -1,5 +1,3 @@
-以下是補充應用情境後的 GitHub Wiki 格式範例：
-
 ## [WPF] ViewModel 中非同步更新 UI 元件
 
 ### 案例名稱
