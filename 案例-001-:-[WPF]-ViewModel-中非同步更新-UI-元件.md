@@ -153,7 +153,6 @@ public class LogViewModel : ViewModelBase, IDisposable
 
 	public void Dispose()
 	{
-		_timer = new System.Timers.Timer();
 		_timer.Elapsed -= TimerElapsed;
 		_timer.Stop();
 		_timer.Dispose();
@@ -164,15 +163,103 @@ public class LogViewModel : ViewModelBase, IDisposable
 ### V2 版本改善
 
 1. **非同步 UI 更新問題**  
-   透過使用 `logBuffer` (其型別為 `List<string>`) 暫存傳入的訊息，並在固定的時間週期內，透過 `TimerElapsed` 方法在主執行緒將內容更新至 `Logs` 屬性後清空 `logBuffer`，以避免多執行緒直接操作 UI。
+   透過使用 `_logBuffer` (其型別為 `List<string>`) 暫存傳入的訊息，並在固定的時間週期內，透過 `TimerElapsed` 方法在主執行緒將內容更新至 `Logs` 屬性後清空 `_logBuffer`，以避免多執行緒直接操作 UI。
    
 2. **Logs 集合長度限制**  
    新增了 `maxLogCount` 變數，限制 `Logs` 集合的最大長度為 500，防止持續增加日誌導致的內存增長。
 
 ### V2 版本潛在問題點
 
-1. **logBuffer 非執行緒安全**  
-   `logBuffer` 可能會被不同執行緒同時使用。由於 `AddLog` 和 `TimerElapsed` 都會操作 `logBuffer`，需要確保 `logBuffer` 的執行緒安全（Thread Safety）問題。建議使用鎖定（lock）機制來同步這些操作。
+1. **_logBuffer非執行緒安全**  
+   `_logBuffer` 可能會被不同執行緒同時使用。由於 `AddLog` 和 `TimerElapsed` 都會操作 `_logBuffer`，需要確保 `_logBuffer` 的執行緒安全（Thread Safety）問題。建議使用鎖定（lock）機制來同步這些操作。
 
 2. **IsDirty 變數可移除**  
-   由於 `logBuffer` 的數量可以作為是否需要更新的依據，`IsDirty` 變數變得不再必要。只需要檢查 `logBuffer.Count` 即可決定是否需要更新。
+   由於 `_logBuffer` 的數量可以作為是否需要更新的依據，`IsDirty` 變數變得不再必要。只需要檢查 `_logBuffer.Count` 即可決定是否需要更新。
+
+---
+
+### 以下是經修改後的 `LogViewModel` V2 版本的範例程式碼
+
+```csharp
+public class LogViewModel : ViewModelBase, IDisposable
+{
+    private const int MAX_LOG_COUNT = 500;
+
+	private System.Timers.Timer _timer;
+	private List<string> _logBuffer = new List<string>();
+	public ObservableCollection<string> Logs {get; set;}
+    
+    private object _lock = new object();
+
+	public LogViewModel()
+	{
+		this.Logs = new ObservableCollection<string>();
+
+		InitializeTimer();
+	}
+
+	private void InitializeTimer()
+	{
+		_timer = new System.Timers.Timer( 500 );
+		_timer.Elapsed += TimerElapsed;
+		_timer.AutoReset = true;
+		_timer.Enabled = true;
+	}
+
+	private void TimerElapsed( object sender, ElapsedEventArgs e )
+	{
+		if ( _logBuffer.Count > 0 )
+		{
+            string[] tempLogs;
+
+            lock ( _lock )
+            {
+                tempLogs = _logBuffer.ToArray();
+                _logBuffer.Clear();
+            }
+
+			Application.Current?.Dispatcher.BeginInvoke( ( lastLogs ) =>
+			{
+				foreach ( var message in lastLogs )
+				{
+					while ( this.Logs.Count > MAX_LOG_COUNT )
+						this.Logs.RemoveAt( 0 );
+						
+					this.Logs.Add( message );
+				}
+			}, tempLogs );
+		}
+	}
+
+	public void AddLog( string message )
+	{
+		if ( !string.IsNullOrEmpty( message ) )
+		{
+			string timestampedMessage = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} - {message}";
+
+            lock ( _lock )
+            {
+                _logBuffer.Add( timestampedMessage );
+            }
+		}
+	}
+
+	public void Dispose()
+	{
+		_timer.Elapsed -= TimerElapsed;
+		_timer.Stop();
+		_timer.Dispose();
+	}
+}
+```
+
+### V3 版本改善
+
+1. **使用 Lock 機制確保執行緒安全**  
+   在 V3 版本中，針對 `_logBuffer` 的操作使用了 `lock` 機制來確保執行緒安全性，防止多個執行緒同時操作 `_logBuffer`。需要注意的是，`lock` 僅應用於需要保護的區域，例如新增訊息到 `_logBuffer` 或將其內容清空，而不需要將整個 `TimerElapsed` 方法包裹在 `lock` 中，以免降低效能。
+
+2. **將 Logs 最大長度限制宣告為 `const`**  
+   V3 將 `MAX_LOG_COUNT` 常數定義為類別層級的 `const`，使其具有一致性並便於日後修改，避免 Hard Code 在方法內。
+
+3. **移除 IsDirty 變數**  
+   由於 V2 已經使用 `_logBuffer.Count` 來判斷是否需要更新日誌，因此 V3 進一步移除了 `IsDirty` 變數。當 `_logBuffer` 有內容時，則執行 UI 更新，這樣簡化了邏輯，避免不必要的狀態變數。
