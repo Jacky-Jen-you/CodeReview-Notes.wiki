@@ -14,16 +14,6 @@
 
 ---
 
-### 主要問題
-
-1. **非同步 UI 更新問題**  
-   WPF 不允許在非 UI 執行緒上直接更新 UI 控制項。因此，在 `LogViewModel` 中，當日誌 (`Logs` 集合) 被來自不同執行緒的訊息更新時，必須透過 WPF 的 `Dispatcher` 在主執行緒上觸發 UI 的變更，以防止因為多執行緒導致的異常。
-
-2. **多執行緒的日誌傳入**  
-   多個執行緒可以同時呼叫 `AddLog` 方法來傳入日誌，這可能導致日誌在 UI 上無法及時更新或產生衝突。為了處理這一問題，我們需要在日誌變更後利用 `Dispatcher` 來確保 UI 的安全更新。
-
----
-
 ### 應用情境
 
 此案例常見於需要在 UI 上動態顯示日誌、狀態或其他實時資料的應用場景中，尤其是在多執行緒或後台工作任務頻繁更新資料的情況下。具體的應用情境包括但不限於：
@@ -36,201 +26,144 @@
 
 ---
 
-### 範例程式碼
 
-以下是 `LogViewModel` 的範例程式碼，展示了如何在多執行緒環境中安全地更新 WPF 的 UI 元件：
-
+以下是 `LogViewModel` V1 版本的範例程式碼
 ```csharp
 public class LogViewModel : ViewModelBase, IDisposable
 {
-    private bool _isDirty;
-    private System.Timers.Timer _timer;
-    private ObservableCollection<string> _logs = new ObservableCollection<string>();
+	private bool _isDirty;
+	private System.Timers.Timer _timer;
+	private ObservableCollection<string> _logs = new ObservableCollection<string>();
+	private List<string> _logBuffer = new List<string>();
 
-    public ObservableCollection<string> Logs { get; set; }
+	public ObservableCollection<string> Logs {get; set;}
 
-    public LogViewModel()
-    {
-        Logs = new ObservableCollection<string>();
-        InitializeTimer();
-    }
+	public LogViewModel()
+	{
+		_logs = new ObservableCollection<string>();
 
-    private void TimerElapsed(object sender, ElapsedEventArgs e)
-    {
-        if (_isDirty)
-        {
-            // 確保 UI 更新在主執行緒中進行
-            Application.Current?.Dispatcher.BeginInvoke(() =>
-            {
-                RaisePropertyChanged(nameof(this.Logs));
-                _isDirty = false;
-            });
-        }
-    }
+		InitializeTimer();
+	}
 
-    public void AddLog(string message)
-    {
-        if (!string.IsNullOrEmpty(message))
-        {
-            string timestampedMessage = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} - {message}";
-            Logs.Add(timestampedMessage);
-            _isDirty = true;
-        }
-    }
+	private void TimerElapsed( object sender, ElapsedEventArgs e )
+	{
 
-    public void Dispose()
-    {
-        _timer.Elapsed -= TimerElapsed;
-        _timer.Stop();
-        _timer.Dispose();
-    }
+		if ( _isDirty )
+		{
+			Application.Current?.Dispatcher.BeginInvoke( () =>
+			{
+				RaisePropertyChanged( nameof( this.Logs ) );
+
+				_isDirty = false;
+			} );
+		}
+	}
+
+	public void AddLog( string message )
+	{
+		if ( !string.IsNullOrEmpty( message ) )
+		{
+			string timestampedMessage = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} - {message}";
+			this.Logs.Add( message );
+
+			_isDirty = true;
+		}
+	}
+
+
+	public void Dispose()
+	{
+		_timer = new System.Timers.Timer()
+		_timer.Elapsed -= TimerElapsed;
+		_timer.Stop();
+		_timer.Dispose();
+	}
 }
 ```
 
----
+### V1 版本主要問題
 
-### 解決方案與最佳實踐
-
-1. **使用 `Dispatcher` 確保主執行緒更新 UI**：  
-   使用 `Application.Current.Dispatcher.BeginInvoke` 方法來確保來自不同執行緒的更新能夠安全地應用到 WPF UI 元件中。
-
-2. **考慮設置日誌集合的最大長度**：  
-   為了避免日誌集合無限制地增長，應設置 `Logs` 集合的最大長度，定期清理過時的日誌，確保應用程式的效能。
-
-3. **處理資源釋放問題**：  
-   當 `LogViewModel` 不再使用時，應正確釋放計時器資源 (`_timer`)，以避免記憶體洩漏和其他潛在問題。可以使用 `Dispose` 模式來實現這一點。
-
----
-
-### 結論
-
-此案例展示了如何在 WPF 應用程式中，使用 `Dispatcher` 安全處理來自多執行緒的 UI 更新問題，並保持應用程式的穩定性和效能。在類似的多執行緒應用場景下，這是實踐非同步更新 UI 的重要方式。
-
-以下是您的 CodeReview 記錄轉換成 GitHub Wiki 格式的結果：
-
-## LogViewModel Code Review
-
-### 類別：`LogViewModel`
-
-```csharp
-public class LogViewModel : ViewModelBase, IDisposable
-{
-    private bool _isDirty;
-    private System.Timers.Timer _timer;
-    private ObservableCollection<string> _logs = new ObservableCollection<string>();
-    private List<string> _logBuffer = new List<string>();
-
-    public ObservableCollection<string> Logs { get; set; }
-
-    public LogViewModel()
-    {
-        _logs = new ObservableCollection<string>();
-        InitializeTimer();
-    }
-
-    private void TimerElapsed(object sender, ElapsedEventArgs e)
-    {
-        if (_isDirty)
-        {
-            Application.Current?.Dispatcher.BeginInvoke(() =>
-            {
-                RaisePropertyChanged(nameof(this.Logs));
-                _isDirty = false;
-            });
-        }
-    }
-
-    public void AddLog(string message)
-    {
-        if (!string.IsNullOrEmpty(message))
-        {
-            string timestampedMessage = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} - {message}";
-            this.Logs.Add(message);
-            _isDirty = true;
-        }
-    }
-
-    public void Dispose()
-    {
-        _timer.Elapsed -= TimerElapsed;
-        _timer.Stop();
-        _timer.Dispose();
-    }
-}
-```
-
----
-
-### V1 版本潛在問題點
-
-1. **UI 更新限制**：  
+1. **非同步 UI 更新問題**  
    在 `AddLog` 方法中，會將接收到的訊息加入到 `Logs` 屬性 (其型別為 `ObservableCollection<string>`)。當 `Logs` 的內容變更時，將會觸發 UI 的更新。因此，更新操作必須在主執行緒 (MainThread) 上執行，否則會引發異常。
-   
-   **解決方案建議**：可以使用 `Application.Current?.Dispatcher` 或其他方法來確保在正確的執行緒上進行更新。
 
-2. **Logs 集合長度限制**：  
+   解決方案建議：可以使用 `Application.Current?.Dispatcher` 或其他方法來確保在正確的執行緒上進行更新。
+
+2. **`Logs` 集合長度限制**  
    目前沒有對 `Logs` 集合的長度進行限制。如果持續地添加日誌，可能會導致應用程序的內存不斷增長。
 
-   **解決方案建議**：
-   - 設置 `Logs` 集合的最大長度。例如，可以在添加新的日誌時檢查集合的長度，並在超過某個閾值時刪除舊的日誌。
-   - 可實現類似如下的邏輯：
-   ```csharp
-   public void AddLog(string message)
-   {
-       if (!string.IsNullOrEmpty(message))
-       {
-           string timestampedMessage = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} - {message}";
-           if (Logs.Count >= MaxLogCount) // MaxLogCount 是您設定的最大日誌條數
-           {
-               Logs.RemoveAt(0); // 移除最舊的日誌
-           }
-           Logs.Add(timestampedMessage);
-           _isDirty = true;
-       }
-   }
-   ```
+   解決方案建議：設置 `Logs` 集合的最大長度。例如，可以在添加新的日誌時檢查集合的長度，並在超過某個閾值時刪除舊的日誌。
 
 ---
 
-### 建議優化
+經修改後的 `LogViewModel` V2 版本的範例程式碼
 
-1. **使用 `Logs` 屬性代替私有字段 `_logs`**：  
-   目前程式碼中，類別初始化時有兩個 `ObservableCollection<string>` 類型的字段 `_logs` 和 `Logs`。可以將 `_logs` 移除，統一使用 `Logs` 屬性來減少混淆。
 
-   ```csharp
-   public LogViewModel()
-   {
-       Logs = new ObservableCollection<string>();
-       InitializeTimer();
-   }
-   ```
+```csharp
+public class LogViewModel : ViewModelBase, IDisposable
+{
+	private bool _isDirty;
+	private System.Timers.Timer _timer;
+	private ObservableCollection<string> _logs = new ObservableCollection<string>();
+	private List<string> _logBuffer = new List<string>();
 
-2. **`_timer` 初始化缺失**：  
-   在目前程式碼中， `_timer` 尚未初始化，可能會導致 `NullReferenceException`。
+	public ObservableCollection<string> Logs { get; set; }
 
-   **解決方案建議**：應在 `LogViewModel` 構造函數中初始化 `_timer`。
+	public LogViewModel()
+	{
+		_logs = new ObservableCollection<string>();
 
-   ```csharp
-   _timer = new System.Timers.Timer();
-   ```
+		InitializeTimer();
+	}
 
-3. **最佳化資源釋放**：  
-   在 `Dispose` 方法中，應考慮 `GC.SuppressFinalize(this)` 來避免物件被重複釋放。
+	private void InitializeTimer()
+	{
+		_timer = new System.Timers.Timer( 500 );
+		_timer.Elapsed += TimerElapsed;
+		_timer.AutoReset = true;
+		_timer.Enabled = true;
+	}
 
-   ```csharp
-   public void Dispose()
-   {
-       _timer.Elapsed -= TimerElapsed;
-       _timer.Stop();
-       _timer.Dispose();
-       GC.SuppressFinalize(this);
-   }
-   ```
+	private void TimerElapsed( object sender, ElapsedEventArgs e )
+	{
+		if ( _isDirty && _logBuffer.Count > 0 )
+		{
+			Application.Current?.Dispatcher.BeginInvoke( () =>
+			{
+				int maxLogCount = 500;
 
----
+				foreach ( var message in _logBuffer )
+				{
+					while ( Logs.Count > maxLogCount )
+						Logs.RemoveAt( 0 );
+						
+					Logs.Add( message );
+				}
+				_logBuffer.Clear();
 
-### 其他注意事項
+			} );
 
-- **日誌時間格式**：在 `AddLog` 方法中，日誌使用的時間格式為 `yyyy-MM-dd HH:mm:ss`，這是符合常見格式的。但如果有需要，可以考慮加入時區信息或使用本地化時間格式。
+			_isDirty = false;
+		}
+	}
 
----
+	public void AddLog( string message )
+	{
+		if ( !string.IsNullOrEmpty( message ) )
+		{
+			string timestampedMessage = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} - {message}";
+
+			_logBuffer.Add( timestampedMessage );
+
+			_isDirty = true;
+		}
+	}
+
+	public void Dispose()
+	{
+		_timer = new System.Timers.Timer();
+		_timer.Elapsed -= TimerElapsed;
+		_timer.Stop();
+		_timer.Dispose();
+	}
+}
+```
