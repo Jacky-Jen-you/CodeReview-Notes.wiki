@@ -1,9 +1,5 @@
 ## [WPF] ViewModel 中非同步更新 UI 元件
 
-### 案例名稱
-
-**[WPF] ViewModel 中非同步更新 UI 元件**
-
 ### 說明
 
 在此案例中，我們的 `LogViewModel` 允許多執行緒 (Threads) 透過 `AddLog` 方法將訊息傳入，並顯示在 `LogView` 上。由於 WPF (Windows Presentation Foundation) 的 UI 必須在主執行緒中更新，且我們的 `LogViewModel` 涉及來自多個執行緒的日誌記錄，因此需要特別處理非同步執行緒安全，確保日誌可以正確地顯示在 UI 上，而不會引發執行緒相關的錯誤。
