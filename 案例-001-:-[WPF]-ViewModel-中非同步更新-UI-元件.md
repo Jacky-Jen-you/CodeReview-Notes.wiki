@@ -218,16 +218,16 @@ public class LogViewModel : ViewModelBase, IDisposable
 				_logBuffer.Clear();
 			}
 
-			Application.Current?.Dispatcher.BeginInvoke( ( lastLogs ) =>
+			Application.Current?.Dispatcher.BeginInvoke( new Action<string[]>(( logs ) =>
 			{
-				foreach ( var message in lastLogs )
+				foreach (var message in logs)
 				{
 					while ( this.Logs.Count > MAX_LOG_COUNT )
 						this.Logs.RemoveAt( 0 );
-						
+
 					this.Logs.Add( message );
 				}
-			}, tempLogs );
+			}), tempLogs);
 		}
 	}
 
