@@ -27,7 +27,7 @@
 ---
 
 
-以下是 `LogViewModel` V1 版本的範例程式碼
+### 以下是 `LogViewModel` V1 版本的範例程式碼
 ```csharp
 public class LogViewModel : ViewModelBase, IDisposable
 {
@@ -95,8 +95,7 @@ public class LogViewModel : ViewModelBase, IDisposable
 
 ---
 
-經修改後的 `LogViewModel` V2 版本的範例程式碼
-
+### 以下是經修改後的 `LogViewModel` V2 版本的範例程式碼
 
 ```csharp
 public class LogViewModel : ViewModelBase, IDisposable
