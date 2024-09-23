@@ -160,3 +160,19 @@ public class LogViewModel : ViewModelBase, IDisposable
 	}
 }
 ```
+
+### V2 版本改善
+
+1. **非同步 UI 更新問題**  
+   透過使用 `logBuffer` (其型別為 `List<string>`) 暫存傳入的訊息，並在固定的時間週期內，透過 `TimerElapsed` 方法在主執行緒將內容更新至 `Logs` 屬性後清空 `logBuffer`，以避免多執行緒直接操作 UI。
+   
+2. **Logs 集合長度限制**  
+   新增了 `maxLogCount` 變數，限制 `Logs` 集合的最大長度為 500，防止持續增加日誌導致的內存增長。
+
+### V2 版本潛在問題點
+
+1. **logBuffer 非執行緒安全**  
+   `logBuffer` 可能會被不同執行緒同時使用。由於 `AddLog` 和 `TimerElapsed` 都會操作 `logBuffer`，需要確保 `logBuffer` 的執行緒安全（Thread Safety）問題。建議使用鎖定（lock）機制來同步這些操作。
+
+2. **IsDirty 變數可移除**  
+   由於 `logBuffer` 的數量可以作為是否需要更新的依據，`IsDirty` 變數變得不再必要。只需要檢查 `logBuffer.Count` 即可決定是否需要更新。
